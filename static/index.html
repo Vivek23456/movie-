@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Movie Server</title>
+
+    <style>
+        body {
+            background: #111;
+            color: white;
+            font-family: Arial, sans-serif;
+            padding: 25px;
+        }
+
+        .movie {
+            display: block;
+            width: 100%;
+            max-width: 500px;
+            padding: 14px;
+            margin: 8px 0;
+            background: #292929;
+            color: white;
+            border: 0;
+            border-radius: 8px;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        video {
+            width: 100%;
+            max-width: 900px;
+            margin-top: 20px;
+            background: black;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>My Movie Server</h1>
+
+    <h2>Available movies</h2>
+    <div id="movies">Loading movies...</div>
+
+    <h2 id="title">Select a movie</h2>
+
+    <video id="player" controls></video>
+
+    <script>
+        const moviesDiv = document.getElementById("movies");
+        const player = document.getElementById("player");
+        const title = document.getElementById("title");
+
+        let currentMovie = null;
+        let lastSaved = 0;
+
+        function cookieKey(name) {
+            return "movie_progress_" + encodeURIComponent(name);
+        }
+
+        function getProgress(name) {
+            const key = cookieKey(name) + "=";
+
+            const cookie = document.cookie
+                .split("; ")
+                .find(item => item.startsWith(key));
+
+            return cookie
+                ? Number(cookie.substring(key.length))
+                : 0;
+        }
+
+        function saveProgress() {
+            if (!currentMovie || player.paused) return;
+
+            if (Date.now() - lastSaved < 5000) return;
+
+            document.cookie =
+                cookieKey(currentMovie) + "=" +
+                Math.floor(player.currentTime) +
+                "; Max-Age=31536000; Path=/; SameSite=Lax";
+
+            lastSaved = Date.now();
+        }
+
+        async function loadMovies() {
+            const response = await fetch("/api/movies");
+
+            if (!response.ok) {
+                moviesDiv.textContent = "Could not load movies.";
+                return;
+            }
+
+            const movies = await response.json();
+
+            moviesDiv.replaceChildren();
+
+            for (const movie of movies) {
+                const button = document.createElement("button");
+
+                button.className = "movie";
+                button.textContent = movie.name;
+
+                button.addEventListener("click", () => {
+                    openMovie(movie.name);
+                });
+
+                moviesDiv.appendChild(button);
+            }
+        }
+
+        function openMovie(name) {
+            currentMovie = name;
+            lastSaved = 0;
+
+            title.textContent = name;
+
+            player.src = "/movies/" +
+                encodeURIComponent(name);
+
+            player.load();
+
+            player.onloadedmetadata = () => {
+                const saved = getProgress(name);
+
+                if (
+                    saved > 0 &&
+                    saved < player.duration - 5
+                ) {
+                    player.currentTime = saved;
+                }
+            };
+        }
+
+        player.addEventListener("timeupdate", saveProgress);
+
+        player.addEventListener("ended", () => {
+            if (!currentMovie) return;
+
+            document.cookie =
+                cookieKey(currentMovie) +
+                "=0; Max-Age=31536000; Path=/; SameSite=Lax";
+        });
+
+        window.addEventListener("pagehide", () => {
+            if (!currentMovie || !Number.isFinite(player.currentTime)) return;
+
+            document.cookie =
+                cookieKey(currentMovie) + "=" +
+                Math.floor(player.currentTime) +
+                "; Max-Age=31536000; Path=/; SameSite=Lax";
+        });
+
+        loadMovies();
+    </script>
+
+</body>
+</html>

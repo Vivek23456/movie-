@@ -1,0 +1,4 @@
+/target/
+/movies/*
+!/movies/.gitkeep
+.env
