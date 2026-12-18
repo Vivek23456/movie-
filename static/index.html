@@ -4,293 +4,169 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-
     <title>CineHome</title>
-
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            background: #0b0b0f;
-            color: #ffffff;
-            font-family: Arial, sans-serif;
-            min-height: 100vh;
-        }
-
-        header {
-            padding: 24px 5%;
-            background: #14141b;
-            border-bottom: 1px solid #292933;
-        }
-
-        header h1 {
-            font-size: 28px;
-            color: #e50914;
-            letter-spacing: 1px;
-        }
-
-        header p {
-            color: #999;
-            margin-top: 7px;
-            font-size: 13px;
-        }
-
-        main {
-            width: 90%;
-            max-width: 1400px;
-            margin: 35px auto;
-        }
-
-        .section-title {
-            font-size: 21px;
-            margin-bottom: 20px;
-        }
-
-        #movies {
-            display: grid;
-            grid-template-columns:
-                repeat(auto-fill, minmax(220px, 1fr));
-            gap: 16px;
-        }
-
-        .movie {
-            background: #191922;
-            border: 1px solid #30303b;
-            border-radius: 10px;
-            color: white;
-            padding: 22px 18px;
-            text-align: left;
-            cursor: pointer;
-            font-size: 14px;
-            min-height: 85px;
-            overflow-wrap: anywhere;
-            transition: 0.2s;
-        }
-
-        .movie:hover {
-            background: #292936;
-            border-color: #e50914;
-            transform: translateY(-3px);
-        }
-
-        .movie.active {
-            border-color: #e50914;
-            background: #29202a;
-        }
-
-        #status {
-            color: #999;
-            margin: 15px 0;
-            font-size: 14px;
-        }
-
-        .player-section {
-            margin-top: 45px;
-        }
-
-        #title {
-            font-size: 18px;
-            margin-bottom: 15px;
-            overflow-wrap: anywhere;
-        }
-
-        video {
-            width: 100%;
-            max-height: 75vh;
-            background: #000;
-            border-radius: 12px;
-            border: 1px solid #292933;
-        }
-
-        footer {
-            padding: 30px;
-            text-align: center;
-            color: #666;
-            font-size: 12px;
-        }
-
-        @media (max-width: 600px) {
-            header {
-                padding: 20px;
-            }
-
-            main {
-                width: 92%;
-            }
-
-            #movies {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="/style.css">
 </head>
 
 <body>
 
-<header>
-    <h1>CINEHOME</h1>
-    <p>Your personal movie library</p>
+<header class="navbar">
+    <h1>Cine<span>Home</span></h1>
+    <input id="search" type="text" placeholder="Search movies...">
 </header>
 
 <main>
-
-    <section>
-        <h2 class="section-title">Available Movies</h2>
-
-        <div id="status">Loading movies...</div>
-
-        <div id="movies"></div>
+    <section class="hero">
+        <div>
+            <p class="tag">YOUR PERSONAL CINEMA</p>
+            <h2>Movies. Anytime.</h2>
+            <p>Your collection, all in one place.</p>
+        </div>
     </section>
 
-    <section class="player-section">
-
-        <h2 id="title">Select a movie to start watching</h2>
-
-        <video id="player" controls preload="metadata">
-            Your browser does not support HTML5 video.
-        </video>
-
+    <section class="library">
+        <h2>My Movies</h2>
+        <div id="movies" class="movie-grid">
+            <p>Loading movies...</p>
+        </div>
     </section>
 
+    <section id="watch" class="watch-section">
+        <h2 id="title">Select a movie to watch</h2>
+        <video id="player" controls></video>
+    </section>
 </main>
 
-<footer>
-    CineHome · Personal Media Server
-</footer>
-
 <script>
-    const moviesDiv = document.getElementById("movies");
-    const player = document.getElementById("player");
-    const title = document.getElementById("title");
-    const status = document.getElementById("status");
+const moviesDiv = document.getElementById("movies");
+const player = document.getElementById("player");
+const title = document.getElementById("title");
+const search = document.getElementById("search");
 
-    let currentMovie = null;
-    let lastSaved = 0;
+let allMovies = [];
+let currentMovie = null;
+let lastSaved = 0;
 
-    function cookieKey(name) {
-        return "movie_progress_" + encodeURIComponent(name);
-    }
+function cookieKey(name) {
+    return "movie_progress_" + encodeURIComponent(name);
+}
 
-    function getProgress(name) {
-        const key = cookieKey(name) + "=";
+function getProgress(name) {
+    const key = cookieKey(name) + "=";
+    const cookie = document.cookie.split("; ").find(item =>
+        item.startsWith(key)
+    );
 
-        const cookie = document.cookie
-            .split("; ")
-            .find(item => item.startsWith(key));
+    return cookie ? Number(cookie.substring(key.length)) : 0;
+}
 
-        return cookie
-            ? Number(cookie.substring(key.length))
-            : 0;
-    }
+function saveProgress() {
+    if (!currentMovie || player.paused) return;
+    if (Date.now() - lastSaved < 5000) return;
 
-    function saveProgress() {
-        if (!currentMovie || player.paused) return;
+    document.cookie =
+        cookieKey(currentMovie) + "=" +
+        Math.floor(player.currentTime) +
+        "; Max-Age=31536000; Path=/; SameSite=Lax";
 
-        if (Date.now() - lastSaved < 5000) return;
+    lastSaved = Date.now();
+}
 
-        document.cookie =
-            cookieKey(currentMovie) + "=" +
-            Math.floor(player.currentTime) +
-            "; Max-Age=31536000; Path=/; SameSite=Lax";
+function openMovie(name) {
+    currentMovie = name;
+    lastSaved = 0;
 
-        lastSaved = Date.now();
-    }
+    title.textContent = name;
 
-    async function loadMovies() {
-        try {
-            const response = await fetch("/api/movies");
+    player.src = "/movies/" + encodeURIComponent(name);
+    player.load();
 
-            if (!response.ok) {
-                throw new Error("Failed to fetch movies");
-            }
+    document.getElementById("watch").scrollIntoView({
+        behavior: "smooth"
+    });
 
-            const movies = await response.json();
+    player.onloadedmetadata = () => {
+        const saved = getProgress(name);
 
-            moviesDiv.replaceChildren();
-
-            if (movies.length === 0) {
-                status.textContent = "No movies found in your library.";
-                return;
-            }
-
-            status.textContent = movies.length + " movies available";
-
-            for (const movie of movies) {
-                const button = document.createElement("button");
-
-                button.className = "movie";
-                button.textContent = movie.name;
-
-                button.addEventListener("click", () => {
-                    openMovie(movie.name, button);
-                });
-
-                moviesDiv.appendChild(button);
-            }
-
-        } catch (error) {
-            status.textContent = "Could not load movies. Check your server.";
-            console.error(error);
+        if (saved > 0 && saved < player.duration - 5) {
+            player.currentTime = saved;
         }
+    };
+}
+
+function displayMovies(movies) {
+    moviesDiv.replaceChildren();
+
+    if (movies.length === 0) {
+        moviesDiv.textContent = "No movies found.";
+        return;
     }
 
-    function openMovie(name, button) {
-        currentMovie = name;
-        lastSaved = 0;
+    movies.forEach(movie => {
+        const card = document.createElement("div");
+        card.className = "movie-card";
 
-        document.querySelectorAll(".movie").forEach(item => {
-            item.classList.remove("active");
+        const poster = document.createElement("div");
+        poster.className = "poster";
+        poster.textContent = "▶";
+
+        const name = document.createElement("h3");
+        name.textContent = movie.name;
+
+        card.append(poster, name);
+
+        card.addEventListener("click", () => {
+            openMovie(movie.name);
         });
 
-        button.classList.add("active");
+        moviesDiv.appendChild(card);
+    });
+}
 
-        title.textContent = name;
+async function loadMovies() {
+    try {
+        const response = await fetch("/api/movies");
 
-        player.src = "/movies/" + encodeURIComponent(name);
+        if (!response.ok) throw new Error("Request failed");
 
-        player.load();
+        allMovies = await response.json();
+        displayMovies(allMovies);
 
-        player.onloadedmetadata = () => {
-            const saved = getProgress(name);
-
-            if (
-                saved > 0 &&
-                saved < player.duration - 5
-            ) {
-                player.currentTime = saved;
-            }
-        };
-
-        player.play().catch(error => {
-            console.log("Playback needs user interaction:", error);
-        });
+    } catch (error) {
+        moviesDiv.textContent = "Could not load movies.";
     }
+}
 
-    player.addEventListener("timeupdate", saveProgress);
+search.addEventListener("input", () => {
+    const query = search.value.toLowerCase();
 
-    player.addEventListener("ended", () => {
-        if (!currentMovie) return;
+    const filtered = allMovies.filter(movie =>
+        movie.name.toLowerCase().includes(query)
+    );
 
-        document.cookie =
-            cookieKey(currentMovie) +
-            "=0; Max-Age=31536000; Path=/; SameSite=Lax";
-    });
+    displayMovies(filtered);
+});
 
-    window.addEventListener("pagehide", () => {
-        if (!currentMovie || !Number.isFinite(player.currentTime)) return;
+player.addEventListener("timeupdate", saveProgress);
 
-        
-        document.cookie =
-            cookieKey(currentMovie) + "=" +
-            Math.floor(player.currentTime) +
-            "; Max-Age=31536000; Path=/; SameSite=Lax";
-    });
+player.addEventListener("ended", () => {
+    if (!currentMovie) return;
 
-    loadMovies();
+    document.cookie =
+        cookieKey(currentMovie) +
+        "=0; Max-Age=31536000; Path=/; SameSite=Lax";
+});
+
+window.addEventListener("pagehide", () => {
+    if (!currentMovie || !Number.isFinite(player.currentTime)) return;
+
+    document.cookie =
+        cookieKey(currentMovie) + "=" +
+        Math.floor(player.currentTime) +
+        "; Max-Age=31536000; Path=/; SameSite=Lax";
+});
+
+loadMovies();
 </script>
 
 </body>
