@@ -132,6 +132,4 @@ CineHome is currently designed for use on a trusted local network.
 - Do not expose the server directly to the public internet.
 - Keep your video files out of GitHub; they are excluded through `.gitignore`.
 
-## License
-
-Choose a license before allowing others to reuse or distribute this project.
+ 
